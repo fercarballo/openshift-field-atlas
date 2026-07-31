@@ -1,0 +1,43 @@
+name: Corrección técnica
+description: Reportar contenido incorrecto, ambiguo o desactualizado
+title: "[Contenido] "
+labels: ["content", "needs-validation"]
+body:
+  - type: textarea
+    id: statement
+    attributes:
+      label: Afirmación a revisar
+      description: Indicá la sección y el texto relevante.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Versión de OpenShift
+      placeholder: "Ejemplo: 4.20.30"
+    validations:
+      required: true
+
+  - type: textarea
+    id: source
+    attributes:
+      label: Fuente oficial
+      description: Agregá el enlace y explicá qué parte respalda la corrección.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Corrección propuesta
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacidad
+      options:
+        - label: Confirmo que el reporte no contiene datos sensibles ni información identificable.
+          required: true

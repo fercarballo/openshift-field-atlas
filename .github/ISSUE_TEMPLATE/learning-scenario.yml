@@ -1,0 +1,41 @@
+name: Nuevo escenario
+description: Proponer un caso de aprendizaje o decisión técnica
+title: "[Escenario] "
+labels: ["enhancement", "learning"]
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objetivo de aprendizaje
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto genérico
+      description: No incluyas nombres, inventarios o datos de una organización.
+    validations:
+      required: true
+
+  - type: textarea
+    id: decision
+    attributes:
+      label: Decisión que debe practicar
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidencia esperada
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacidad
+      options:
+        - label: Confirmo que el escenario es ficticio, genérico o irreversiblemente anonimizado.
+          required: true

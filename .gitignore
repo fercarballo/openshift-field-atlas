@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+
+# Tests and reports
+coverage/
+
+# Environment and local configuration
+.env
+.env.*
+!.env.example
+
+# Package-manager and debug output
+*.log
+.pnpm-debug.log*
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
+
+# Local working material
+work/
+tmp/

@@ -6,7 +6,9 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
 } from "react";
 import {
   boardroomBriefs,
@@ -55,9 +57,11 @@ type Scenario = {
   criticality: "standard" | "critical";
 };
 
-const BOARD_WIDTH = 1520;
-const BOARD_HEIGHT = 860;
-const INITIAL_ZOOM = 0.92;
+const BOARD_WIDTH = 2080;
+const BOARD_HEIGHT = 1180;
+const INITIAL_ZOOM = 0.86;
+const MIN_ZOOM = 0.62;
+const MAX_ZOOM = 1.24;
 
 const docs = {
   architecture:
@@ -184,14 +188,28 @@ const categories: Record<
   },
 };
 
+const graphDomainLabels: {
+  category: Exclude<Category, "core">;
+  x: number;
+  y: number;
+}[] = [
+  { category: "architecture", x: 90, y: 55 },
+  { category: "automation", x: 1010, y: 30 },
+  { category: "security", x: 1030, y: 275 },
+  { category: "storage", x: 550, y: 840 },
+  { category: "migration", x: 1490, y: 25 },
+  { category: "images", x: 1300, y: 255 },
+  { category: "observability", x: 1340, y: 700 },
+];
+
 const nodes: KnowledgeNode[] = [
   {
     id: "openshift",
     title: "OpenShift 4.20+",
     short: "OpenShift 4.20+",
     category: "core",
-    x: 720,
-    y: 380,
+    x: 1040,
+    y: 580,
     level: "Base",
     summary:
       "Plataforma empresarial híbrida basada en Kubernetes 1.33 para ejecutar aplicaciones, máquinas virtuales y servicios con operación declarativa, RHCOS, CRI-O y Operators.",
@@ -222,8 +240,8 @@ const nodes: KnowledgeNode[] = [
     title: "Control plane",
     short: "Control plane",
     category: "architecture",
-    x: 370,
-    y: 175,
+    x: 520,
+    y: 310,
     level: "Base",
     summary:
       "Máquinas master que ejecutan API server, etcd, scheduler, controller managers y operadores de plataforma. En producción se usan exactamente tres nodos de control; bare metal admite hasta cinco.",
@@ -251,8 +269,8 @@ const nodes: KnowledgeNode[] = [
     title: "etcd & quorum",
     short: "etcd",
     category: "architecture",
-    x: 165,
-    y: 85,
+    x: 210,
+    y: 160,
     level: "Experto",
     summary:
       "Base clave-valor consistente que persiste el estado de los recursos del clúster. Tres miembros toleran la pérdida de uno; perder la mayoría implica pérdida de quorum.",
@@ -280,8 +298,8 @@ const nodes: KnowledgeNode[] = [
     title: "API & Operators",
     short: "API + Operators",
     category: "architecture",
-    x: 430,
-    y: 58,
+    x: 470,
+    y: 120,
     level: "Intermedio",
     summary:
       "El API server valida el estado deseado; controladores y Operators reconcilian continuamente ese estado. Cluster Operators administran componentes críticos y OLM gestiona software adicional.",
@@ -309,8 +327,8 @@ const nodes: KnowledgeNode[] = [
     title: "MCO & upgrades",
     short: "MCO / upgrades",
     category: "architecture",
-    x: 590,
-    y: 115,
+    x: 750,
+    y: 190,
     level: "Experto",
     summary:
       "Cluster Version Operator coordina actualizaciones; Machine Config Operator aplica configuración de SO por pools y reinicia nodos cuando corresponde.",
@@ -341,8 +359,8 @@ const nodes: KnowledgeNode[] = [
     title: "Compute / user plane",
     short: "Compute plane",
     category: "architecture",
-    x: 365,
-    y: 355,
+    x: 520,
+    y: 540,
     level: "Base",
     summary:
       "Plano donde corren workloads de usuario. También se lo llama data plane o user plane; incluye workers, kubelet, CRI-O, red de pods y recursos de ejecución.",
@@ -370,8 +388,8 @@ const nodes: KnowledgeNode[] = [
     title: "Workers, pods & CRI-O",
     short: "Workers / pods",
     category: "architecture",
-    x: 145,
-    y: 315,
+    x: 210,
+    y: 450,
     level: "Base",
     summary:
       "Kubelet recibe el estado deseado y CRI-O ejecuta contenedores. El pod es la unidad mínima programable; los nodos mantienen cachés locales, no una fuente de verdad.",
@@ -399,8 +417,8 @@ const nodes: KnowledgeNode[] = [
     title: "Scheduling & capacity",
     short: "Scheduling",
     category: "architecture",
-    x: 165,
-    y: 465,
+    x: 235,
+    y: 660,
     level: "Intermedio",
     summary:
       "Scheduler decide ubicación según recursos, constraints, taints, tolerations, afinidad y topología. HPA escala réplicas; Cluster/Machine Autoscaler escala capacidad donde está soportado.",
@@ -428,8 +446,8 @@ const nodes: KnowledgeNode[] = [
     title: "OVN-Kubernetes",
     short: "OVN network",
     category: "architecture",
-    x: 390,
-    y: 545,
+    x: 525,
+    y: 790,
     level: "Intermedio",
     summary:
       "CNI predeterminado que implementa red de pods, servicios, ingress/egress y políticas. La red física, MTU, DNS, balanceadores y firewall siguen siendo dependencias externas críticas.",
@@ -457,8 +475,8 @@ const nodes: KnowledgeNode[] = [
     title: "Ingress, egress & policy",
     short: "Ingress / policy",
     category: "security",
-    x: 220,
-    y: 650,
+    x: 245,
+    y: 940,
     level: "Experto",
     summary:
       "Routes/Ingress publican servicios; NetworkPolicy aísla por namespace; AdminNetworkPolicy aplica reglas de administración que los tenants no pueden sobrescribir.",
@@ -486,8 +504,8 @@ const nodes: KnowledgeNode[] = [
     title: "ODF / Ceph",
     short: "ODF / Ceph",
     category: "storage",
-    x: 675,
-    y: 585,
+    x: 900,
+    y: 850,
     level: "Intermedio",
     summary:
       "OpenShift Data Foundation integra Ceph para block, file y object storage. Puede desplegarse interno sobre vSphere o consumir un clúster Red Hat Ceph externo.",
@@ -518,8 +536,8 @@ const nodes: KnowledgeNode[] = [
     title: "Ceph RBD / PVC",
     short: "RBD · block",
     category: "storage",
-    x: 500,
-    y: 735,
+    x: 620,
+    y: 1050,
     level: "Intermedio",
     summary:
       "RADOS Block Device entrega block storage. Es el patrón habitual para bases de datos y volúmenes RWO; puede exponerse como Block o Filesystem ext4.",
@@ -547,8 +565,8 @@ const nodes: KnowledgeNode[] = [
     title: "CephFS / PVC",
     short: "CephFS · file",
     category: "storage",
-    x: 695,
-    y: 765,
+    x: 920,
+    y: 1090,
     level: "Intermedio",
     summary:
       "CephFS entrega filesystem POSIX y permite RWX para múltiples pods. Es útil para contenido compartido, CI y ciertos servicios de plataforma.",
@@ -576,8 +594,8 @@ const nodes: KnowledgeNode[] = [
     title: "RGW / OBC / S3",
     short: "RGW · S3",
     category: "storage",
-    x: 895,
-    y: 730,
+    x: 1220,
+    y: 1040,
     level: "Experto",
     summary:
       "Ceph Object Gateway (RGW) y NooBaa exponen APIs compatibles con S3. En OpenShift se solicitan buckets con ObjectBucketClaim (OBC), no con PVC.",
@@ -605,8 +623,8 @@ const nodes: KnowledgeNode[] = [
     title: "Images & registries",
     short: "Image supply",
     category: "images",
-    x: 970,
-    y: 255,
+    x: 1400,
+    y: 360,
     level: "Base",
     summary:
       "Una imagen es un artefacto inmutable referenciado por tag o digest. El registry es la fuente de distribución; CRI-O mantiene una caché local temporal en cada nodo.",
@@ -634,8 +652,8 @@ const nodes: KnowledgeNode[] = [
     title: "Registry integrado",
     short: "Registry interno",
     category: "images",
-    x: 1070,
-    y: 120,
+    x: 1480,
+    y: 190,
     level: "Intermedio",
     summary:
       "Registry administrado por Image Registry Operator, integrado con RBAC e ImageStreams. Guarda blobs en storage configurable; en vSphere debe configurarse storage persistente.",
@@ -663,8 +681,8 @@ const nodes: KnowledgeNode[] = [
     title: "Red Hat Quay",
     short: "Quay",
     category: "images",
-    x: 1255,
-    y: 225,
+    x: 1770,
+    y: 290,
     level: "Intermedio",
     summary:
       "Registry empresarial distribuido con governance, RBAC, robot accounts, mirroring, geo-replication y scanning mediante Clair. Puede correr fuera o dentro de OpenShift.",
@@ -692,8 +710,8 @@ const nodes: KnowledgeNode[] = [
     title: "Supply chain security",
     short: "Supply chain",
     category: "security",
-    x: 1115,
-    y: 375,
+    x: 1580,
+    y: 520,
     level: "Experto",
     summary:
       "Controles de origen, SBOM, scanning, firma, admisión y promoción que convierten una imagen construida en un artefacto autorizado para producción.",
@@ -724,8 +742,8 @@ const nodes: KnowledgeNode[] = [
     title: "Disconnected / mirror",
     short: "Disconnected",
     category: "images",
-    x: 1380,
-    y: 410,
+    x: 1880,
+    y: 540,
     level: "Experto",
     summary:
       "Entornos restringidos requieren mirror registry disponible durante toda la vida del clúster y sincronización declarativa de releases, Operators y artefactos con oc-mirror v2.",
@@ -753,8 +771,8 @@ const nodes: KnowledgeNode[] = [
     title: "Observability",
     short: "Observability",
     category: "observability",
-    x: 1030,
-    y: 520,
+    x: 1460,
+    y: 790,
     level: "Base",
     summary:
       "Métricas, logs, trazas, eventos y perfiles deben explicar salud técnica y experiencia de negocio. OpenShift aporta monitoring nativo; herramientas externas amplían APM y correlación.",
@@ -782,8 +800,8 @@ const nodes: KnowledgeNode[] = [
     title: "Metrics, alerts & SLO",
     short: "Alerts / SLO",
     category: "observability",
-    x: 1040,
-    y: 700,
+    x: 1450,
+    y: 1020,
     level: "Experto",
     summary:
       "Prometheus/Thanos recopilan métricas; Alertmanager enruta alertas. Los SLO convierten métricas en objetivos y error budgets para priorizar riesgo.",
@@ -811,8 +829,8 @@ const nodes: KnowledgeNode[] = [
     title: "LokiStack & logging",
     short: "LokiStack",
     category: "observability",
-    x: 1240,
-    y: 610,
+    x: 1740,
+    y: 860,
     level: "Intermedio",
     summary:
       "OpenShift Logging usa ClusterLogForwarder para seleccionar application, infrastructure y audit logs y enviarlos a LokiStack u otros destinos.",
@@ -840,8 +858,8 @@ const nodes: KnowledgeNode[] = [
     title: "Dynatrace",
     short: "Dynatrace",
     category: "observability",
-    x: 1380,
-    y: 735,
+    x: 1900,
+    y: 1050,
     level: "Intermedio",
     summary:
       "Dynatrace Operator gestiona OneAgent, ActiveGate, CSI driver e inyección para visibilidad de infraestructura, Kubernetes, APM, trazas, logs y causas.",
@@ -869,8 +887,8 @@ const nodes: KnowledgeNode[] = [
     title: "Automation fabric",
     short: "Automation",
     category: "automation",
-    x: 760,
-    y: 105,
+    x: 990,
+    y: 190,
     level: "Base",
     summary:
       "GitOps mantiene estado deseado; pipelines construyen artefactos; Ansible automatiza operaciones; EDA reacciona a eventos. Cada capa necesita límites y auditoría.",
@@ -901,8 +919,8 @@ const nodes: KnowledgeNode[] = [
     title: "OpenShift GitOps",
     short: "GitOps / Argo CD",
     category: "automation",
-    x: 685,
-    y: 25,
+    x: 900,
+    y: 70,
     level: "Intermedio",
     summary:
       "Red Hat OpenShift GitOps se basa en Argo CD y reconcilia manifiestos versionados con el estado del clúster.",
@@ -930,8 +948,8 @@ const nodes: KnowledgeNode[] = [
     title: "Event-Driven Ansible",
     short: "EDA / rulebooks",
     category: "automation",
-    x: 925,
-    y: 65,
+    x: 1160,
+    y: 100,
     level: "Experto",
     summary:
       "EDA recibe eventos desde Alertmanager, webhooks, Kafka u otras fuentes; evalúa conditions en rulebooks y dispara jobs o workflows.",
@@ -959,8 +977,8 @@ const nodes: KnowledgeNode[] = [
     title: "Security & governance",
     short: "Security",
     category: "security",
-    x: 715,
-    y: 245,
+    x: 920,
+    y: 390,
     level: "Base",
     summary:
       "Modelo de defensa en profundidad: identidad, RBAC, SCC, Pod Security Admission, NetworkPolicy, secrets, supply chain, cifrado, auditoría y compliance.",
@@ -988,8 +1006,8 @@ const nodes: KnowledgeNode[] = [
     title: "RBAC, SCC & tenancy",
     short: "RBAC / SCC",
     category: "security",
-    x: 860,
-    y: 210,
+    x: 1180,
+    y: 350,
     level: "Experto",
     summary:
       "RBAC autoriza acciones sobre APIs; SCC limita privilegios y contexto de contenedores. Namespaces, quotas y políticas forman el boundary operativo del tenant.",
@@ -1017,8 +1035,8 @@ const nodes: KnowledgeNode[] = [
     title: "Backup, restore & DR",
     short: "Backup / DR",
     category: "security",
-    x: 830,
-    y: 480,
+    x: 1190,
+    y: 760,
     level: "Experto",
     summary:
       "La protección se separa: snapshots de etcd para control plane; OADP para recursos, PVs, imágenes internas y VMs de workloads; backups de datos consistentes con la aplicación.",
@@ -1049,8 +1067,8 @@ const nodes: KnowledgeNode[] = [
     title: "Migration factory",
     short: "Migration factory",
     category: "migration",
-    x: 1125,
-    y: 25,
+    x: 1380,
+    y: 70,
     level: "Base",
     summary:
       "Proceso repetible para descubrir, clasificar, diseñar, pilotear, migrar, validar y estabilizar oleadas de aplicaciones o VMs.",
@@ -1082,7 +1100,7 @@ const nodes: KnowledgeNode[] = [
     title: "MTA · MTC · MTV",
     short: "MTA / MTC / MTV",
     category: "migration",
-    x: 1325,
+    x: 1660,
     y: 80,
     level: "Intermedio",
     summary:
@@ -1115,8 +1133,8 @@ const nodes: KnowledgeNode[] = [
     title: "On-prem · cloud · hybrid",
     short: "Platform options",
     category: "migration",
-    x: 1390,
-    y: 205,
+    x: 1920,
+    y: 150,
     level: "Experto",
     summary:
       "Self-managed entrega máximo control en vSphere, bare metal o nubes; ofertas administradas reducen carga del control plane; híbrido combina modelos bajo estándares comunes.",
@@ -1524,11 +1542,22 @@ export default function Home() {
   const searchRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef<{
     active: boolean;
+    moved: boolean;
+    pointerId: number | null;
     x: number;
     y: number;
     left: number;
     top: number;
-  }>({ active: false, x: 0, y: 0, left: 0, top: 0 });
+  }>({
+    active: false,
+    moved: false,
+    pointerId: null,
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+  });
+  const suppressNodeClickRef = useRef(false);
 
   const nodeMap = useMemo(
     () => new Map(nodes.map((node) => [node.id, node])),
@@ -1677,6 +1706,30 @@ export default function Home() {
     }
   };
 
+  const changeZoom = (
+    requestedZoom: number,
+    anchor?: { clientX: number; clientY: number },
+  ) => {
+    const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, requestedZoom));
+    const viewport = viewportRef.current;
+    if (!viewport || nextZoom === zoom) {
+      setZoom(nextZoom);
+      return;
+    }
+
+    const bounds = viewport.getBoundingClientRect();
+    const anchorX = anchor ? anchor.clientX - bounds.left : viewport.clientWidth / 2;
+    const anchorY = anchor ? anchor.clientY - bounds.top : viewport.clientHeight / 2;
+    const boardX = (viewport.scrollLeft + anchorX) / zoom;
+    const boardY = (viewport.scrollTop + anchorY) / zoom;
+
+    setZoom(nextZoom);
+    window.requestAnimationFrame(() => {
+      viewport.scrollLeft = boardX * nextZoom - anchorX;
+      viewport.scrollTop = boardY * nextZoom - anchorY;
+    });
+  };
+
   const toggleCompleted = (id: string) => {
     setCompleted((current) => {
       const next = new Set(current);
@@ -1693,37 +1746,106 @@ export default function Home() {
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse") return;
-    if ((event.target as HTMLElement).closest("button, a, input, select"))
-      return;
+    if (event.button !== 0 && event.button !== 1) return;
+    if ((event.target as HTMLElement).closest("a, input, select")) return;
     const viewport = viewportRef.current;
     if (!viewport) return;
     dragRef.current = {
       active: true,
+      moved: false,
+      pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       left: viewport.scrollLeft,
       top: viewport.scrollTop,
     };
-    viewport.setPointerCapture(event.pointerId);
-    viewport.classList.add("is-dragging");
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!dragRef.current.active) return;
     const viewport = viewportRef.current;
     if (!viewport) return;
+    const deltaX = event.clientX - dragRef.current.x;
+    const deltaY = event.clientY - dragRef.current.y;
+
+    if (!dragRef.current.moved && Math.hypot(deltaX, deltaY) < 5) return;
+    if (!dragRef.current.moved) {
+      dragRef.current.moved = true;
+      suppressNodeClickRef.current = true;
+      viewport.setPointerCapture(event.pointerId);
+      viewport.classList.add("is-dragging");
+    }
+
+    event.preventDefault();
     viewport.scrollLeft =
-      dragRef.current.left - (event.clientX - dragRef.current.x);
+      dragRef.current.left - deltaX;
     viewport.scrollTop =
-      dragRef.current.top - (event.clientY - dragRef.current.y);
+      dragRef.current.top - deltaY;
   };
 
   const endPointerDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const moved = dragRef.current.moved;
     dragRef.current.active = false;
+    dragRef.current.moved = false;
+    dragRef.current.pointerId = null;
     viewportRef.current?.classList.remove("is-dragging");
     if (viewportRef.current?.hasPointerCapture(event.pointerId)) {
       viewportRef.current.releasePointerCapture(event.pointerId);
+    }
+    if (moved) {
+      window.setTimeout(() => {
+        suppressNodeClickRef.current = false;
+      }, 0);
+    }
+  };
+
+  const handleGraphWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      const direction = event.deltaY > 0 ? -1 : 1;
+      changeZoom(zoom + direction * 0.08, {
+        clientX: event.clientX,
+        clientY: event.clientY,
+      });
+      return;
+    }
+
+    event.preventDefault();
+    viewport.scrollLeft += event.deltaX + (event.shiftKey ? event.deltaY : 0);
+    viewport.scrollTop += event.shiftKey ? 0 : event.deltaY;
+  };
+
+  const handleGraphKeyDown = (
+    event: ReactKeyboardEvent<HTMLDivElement>,
+  ) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const distance = event.shiftKey ? 220 : 80;
+    const movement: Record<string, [number, number]> = {
+      ArrowLeft: [-distance, 0],
+      ArrowRight: [distance, 0],
+      ArrowUp: [0, -distance],
+      ArrowDown: [0, distance],
+    };
+
+    if (movement[event.key]) {
+      event.preventDefault();
+      viewport.scrollBy({
+        left: movement[event.key][0],
+        top: movement[event.key][1],
+      });
+    } else if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      changeZoom(zoom + 0.1);
+    } else if (event.key === "-") {
+      event.preventDefault();
+      changeZoom(zoom - 0.1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      focusNode("openshift");
     }
   };
 
@@ -1981,14 +2103,14 @@ export default function Home() {
           </div>
           <div className="zoom-controls" aria-label="Control de zoom">
             <button
-              onClick={() => setZoom((current) => Math.max(0.72, current - 0.1))}
+              onClick={() => changeZoom(zoom - 0.1)}
               aria-label="Alejar"
             >
               −
             </button>
             <span>{Math.round(zoom * 100)}%</span>
             <button
-              onClick={() => setZoom((current) => Math.min(1.15, current + 0.1))}
+              onClick={() => changeZoom(zoom + 0.1)}
               aria-label="Acercar"
             >
               +
@@ -1996,7 +2118,9 @@ export default function Home() {
             <button
               onClick={() => {
                 setZoom(INITIAL_ZOOM);
-                focusNode("openshift", INITIAL_ZOOM);
+                window.requestAnimationFrame(() =>
+                  focusNode("openshift", INITIAL_ZOOM),
+                );
               }}
               aria-label="Restablecer mapa"
             >
@@ -2008,7 +2132,9 @@ export default function Home() {
         <div className="map-workspace">
           <div className="graph-shell">
             <div className="graph-meta">
-              <span>ARRASTRÁ PARA MOVER · CLICK PARA PROFUNDIZAR</span>
+              <span>
+                ↔ ARRASTRÁ · RUEDA / TRACKPAD · CTRL + RUEDA: ZOOM
+              </span>
               <span>{matchedIds.size} / {nodes.length} NODOS VISIBLES</span>
             </div>
             <div
@@ -2018,6 +2144,9 @@ export default function Home() {
               onPointerMove={handlePointerMove}
               onPointerUp={endPointerDrag}
               onPointerCancel={endPointerDrag}
+              onWheel={handleGraphWheel}
+              onKeyDown={handleGraphKeyDown}
+              tabIndex={0}
               role="region"
               aria-label="Mapa conceptual interactivo de OpenShift"
             >
@@ -2037,6 +2166,24 @@ export default function Home() {
                   }}
                 >
                   <div className="graph-grid" />
+                  {graphDomainLabels.map(({ category, x, y }) => (
+                    <div
+                      className="graph-domain-label"
+                      key={category}
+                      style={
+                        {
+                          left: x,
+                          top: y,
+                          "--domain-color": categories[category].color,
+                          "--domain-soft": categories[category].soft,
+                        } as CSSProperties
+                      }
+                      aria-hidden="true"
+                    >
+                      <span>{categories[category].code}</span>
+                      <strong>{categories[category].label}</strong>
+                    </div>
+                  ))}
                   {edges.map(([sourceId, targetId]) => {
                     const source = nodeMap.get(sourceId);
                     const target = nodeMap.get(targetId);
@@ -2089,7 +2236,13 @@ export default function Home() {
                             "--node-soft": categories[node.category].soft,
                           } as CSSProperties
                         }
-                        onClick={() => focusNode(node.id)}
+                        onClick={(event) => {
+                          if (suppressNodeClickRef.current) {
+                            event.preventDefault();
+                            return;
+                          }
+                          focusNode(node.id);
+                        }}
                         aria-pressed={isSelected}
                         aria-label={`${node.title}, ${categories[node.category].label}, nivel ${node.level}`}
                       >
